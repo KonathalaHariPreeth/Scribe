@@ -6,12 +6,12 @@ import queue
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TextIO
 
 from scribe.audio.mic_capture import AudioCaptureError, AudioRecorder
-from scribe.delivery.base import DeliveryOutcome, DeliverySink, DeliveryStatus, StdoutDeliverySink
+from scribe.delivery.base import DeliveryOutcome, DeliverySink, DeliveryStatus
 from scribe.engines.base import EngineError, SpeechEngine
 from scribe.platform.hotkey_parser import HotkeyAction
 from scribe.platform.win32_delivery import WindowsCursorDeliverySink
@@ -36,7 +36,8 @@ class DictationDaemon:
         engine: SpeechEngine,
         recorder: AudioRecorder,
         hotkey_listener: HotkeyListener,
-        sink: DeliverySink,
+        sink: DeliverySink | None = None,
+        sinks: Sequence[DeliverySink] | None = None,
         mode: RoutingMode = RoutingMode.TYPE,
         warm_up_on_start: bool = True,
         focus_provider: Callable[[], FocusTarget | None] = get_foreground_target,
@@ -45,8 +46,12 @@ class DictationDaemon:
         self._engine = engine
         self._recorder = recorder
         self._hotkey_listener = hotkey_listener
-        self._sink = sink
-        self._controller = SessionController(engine=engine, sinks=(sink,), mode=mode)
+        resolved_sinks: tuple[DeliverySink, ...] = (
+            tuple(sinks) if sinks is not None else ((sink,) if sink is not None else ())
+        )
+        self._sink = sink if sink is not None else (resolved_sinks[0] if resolved_sinks else None)
+        self._sinks = resolved_sinks
+        self._controller = SessionController(engine=engine, sinks=resolved_sinks, mode=mode)
         self._warm_up_on_start = warm_up_on_start
         self._focus_provider = focus_provider
         self._status_stream: TextIO = status_stream if status_stream is not None else sys.stderr
@@ -133,8 +138,9 @@ class DictationDaemon:
         limit_note = " (max duration reached)" if reason == "max_duration" else ""
         self._log(f"[TRANSCRIBING] {audio.duration_s:.2f}s captured{limit_note}...")
 
-        if isinstance(self._sink, WindowsCursorDeliverySink):
-            self._sink.set_expected_target(target)
+        for sink in self._sinks:
+            if isinstance(sink, WindowsCursorDeliverySink):
+                sink.set_expected_target(target)
 
         try:
             result = self._controller.transcribe_audio(audio)
@@ -165,14 +171,18 @@ class DictationDaemon:
             self._log(self._format_outcome(outcome, ms=ms, text=result.text))
 
     def _format_outcome(self, outcome: DeliveryOutcome, *, ms: str, text: str) -> str:
-        if outcome.status in (DeliveryStatus.PASTE_SENT, DeliveryStatus.STDOUT_WRITTEN):
-            if isinstance(self._sink, StdoutDeliverySink):
-                return f"[DRY_RUN] ({ms}) Delivered to stdout."
+        if outcome.status is DeliveryStatus.STDOUT_WRITTEN:
+            return f"[DRY_RUN] ({ms}) Delivered to stdout."
+        if outcome.status is DeliveryStatus.PASTE_SENT:
             return f"[DELIVERED] ({ms}) {outcome.detail}"
         if outcome.status is DeliveryStatus.TARGET_CHANGED:
             return f"[ABORTED] ({ms}) {outcome.detail}"
         if outcome.status is DeliveryStatus.UNSUPPORTED_CLIPBOARD:
             return f"[BLOCKED] ({ms}) {outcome.detail}"
+        if outcome.status is DeliveryStatus.AGENT_ACKNOWLEDGED:
+            return f"[AGENT_ACK] ({ms}) {outcome.detail}"
+        if outcome.status is DeliveryStatus.NO_AGENT_CONNECTED:
+            return f"[NO_AGENT] ({ms}) {outcome.detail}"
         if outcome.status is DeliveryStatus.SKIPPED_NO_SPEECH:
             return f"[NO_SPEECH] ({ms})"
         return f"[DELIVERY_ERROR] ({ms}) {outcome.detail or text}"

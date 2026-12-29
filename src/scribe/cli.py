@@ -17,10 +17,12 @@ from scribe.audio.mic_capture import (
 from scribe.audio.wav_loader import AudioLoadError, load_wav_mono_16k
 from scribe.config import ConfigValidationError, load_config
 from scribe.daemon import DictationDaemon
+from scribe.delivery.agent import AgentDeliverySink
 from scribe.delivery.base import DeliverySink, StdoutDeliverySink
 from scribe.doctor import run_doctor
 from scribe.engines.base import EngineError
 from scribe.engines.whispercpp import WhisperCppEngine
+from scribe.ipc.server import LoopbackIpcServer
 from scribe.models import (
     ModelError,
     get_profile,
@@ -166,6 +168,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Print transcripts to stdout instead of pasting into the active cursor.",
+    )
+    run_p.add_argument(
+        "--mode",
+        choices=["type", "agent", "both"],
+        default=None,
+        help="Override delivery routing mode (type, agent, or both).",
+    )
+    run_p.add_argument(
+        "--ipc-port",
+        type=int,
+        default=None,
+        help="Override loopback WebSocket IPC port (default from config).",
     )
     run_p.add_argument(
         "--no-warmup",
@@ -403,11 +417,24 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    routing_mode = RoutingMode(args.mode or cfg.mode)
+    ipc_port = args.ipc_port if args.ipc_port is not None else cfg.ipc.loopback_port
     device_spec = args.device if args.device is not None else cfg.audio.device
     engine = WhisperCppEngine(profile=profile, model_path=model_path, cpu_threads=threads)
-    sink: DeliverySink = (
-        StdoutDeliverySink() if args.dry_run else WindowsCursorDeliverySink(config=cfg.delivery)
-    )
+
+    ipc_server: LoopbackIpcServer | None = None
+    sinks: list[DeliverySink] = []
+    if routing_mode in (RoutingMode.TYPE, RoutingMode.BOTH):
+        sinks.append(
+            StdoutDeliverySink() if args.dry_run else WindowsCursorDeliverySink(config=cfg.delivery)
+        )
+    if routing_mode in (RoutingMode.AGENT, RoutingMode.BOTH):
+        ipc_server = LoopbackIpcServer(
+            host=cfg.ipc.bind_host,
+            port=ipc_port,
+            enabled_capabilities=cfg.ipc.enabled_capabilities,
+        )
+        sinks.append(AgentDeliverySink(bridge=ipc_server))
 
     daemon_ref: list[DictationDaemon] = []
 
@@ -435,27 +462,37 @@ def _cmd_run(args: argparse.Namespace) -> int:
         engine=engine,
         recorder=recorder,
         hotkey_listener=listener,
-        sink=sink,
-        mode=RoutingMode(cfg.mode),
+        sinks=tuple(sinks),
+        mode=routing_mode,
         warm_up_on_start=not args.no_warmup,
     )
     daemon_ref.append(daemon)
 
     toggle_label = toggle_spec.raw if toggle_spec else "disabled"
     hold_label = hold_spec.raw if hold_spec else "disabled"
-    sink_label = "stdout (--dry-run)" if args.dry_run else "cursor (clipboard-safe paste)"
+    sink_label = ", ".join(s.destination for s in sinks)
     print(
         f"Scribe {__version__} headless daemon | model={profile.id} | "
-        f"device={device_spec} | delivery={sink_label}",
+        f"mode={routing_mode.value} | device={device_spec} | sinks={sink_label}",
         file=sys.stderr,
     )
     print(f"Hotkeys: toggle={toggle_label} | hold={hold_label} | cancel=Esc", file=sys.stderr)
 
     try:
+        if ipc_server is not None:
+            ipc_server.start()
+            print(
+                f"Loopback IPC listening on ws://{cfg.ipc.bind_host}:{ipc_server.bound_port} "
+                f"(session token: {ipc_server.auth_token})",
+                file=sys.stderr,
+            )
         return daemon.run_forever()
-    except (EngineError, AudioCaptureError, HotkeyHookError) as exc:
+    except (EngineError, AudioCaptureError, HotkeyHookError, OSError) as exc:
         print(f"Daemon error: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if ipc_server is not None:
+            ipc_server.stop()
 
 
 def main(argv: Sequence[str] | None = None) -> int:
