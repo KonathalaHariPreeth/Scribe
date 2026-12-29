@@ -20,6 +20,10 @@ whispercpp = [
     "pywhispercpp>=1.5.0",
     "numpy>=1.26.0",
 ]
+live = [
+    "sounddevice>=0.5.0",
+    "numpy>=1.26.0",
+]
 dev = [
     "pytest>=8.3.0",
     "ruff>=0.8.0",
@@ -56,7 +60,7 @@ warn_unused_configs = true
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["pywhispercpp", "pywhispercpp.*", "numpy", "numpy.*"]
+module = ["pywhispercpp", "pywhispercpp.*", "numpy", "numpy.*", "sounddevice"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
