@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=69.0.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scribe-dictation"
+version = "0.1.0"
+description = "Scribe - Your voice, written locally. Private, local-first voice-to-cursor dictation."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+keywords = ["dictation", "speech-to-text", "offline", "whisper", "local-first"]
+dependencies = [
+    "PyYAML>=6.0.2",
+    "platformdirs>=4.2.0",
+]
+
+[project.optional-dependencies]
+whispercpp = [
+    "pywhispercpp>=1.5.0",
+    "numpy>=1.26.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "types-PyYAML>=6.0.12.20240917",
+    "build>=1.2.2",
+]
+
+[project.scripts]
+scribe = "scribe.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+scribe = ["resources/*.yaml"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "W"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["pywhispercpp", "pywhispercpp.*", "numpy", "numpy.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "real_model: opt-in integration tests requiring pywhispercpp, an imported local model, and SCRIBE_TEST_AUDIO_WAV",
+]

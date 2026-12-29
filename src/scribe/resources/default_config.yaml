@@ -1,0 +1,49 @@
+schema_version: 1
+mode: type
+
+hotkeys:
+  toggle: "Ctrl+Shift+Space"
+  hold: null
+
+audio:
+  device: "default"
+  capture_policy: "on_trigger"
+  preroll_ms: 0
+  endpoint_silence_ms: 700
+  max_utterance_s: 60
+
+engine:
+  profile: "whisper-tiny-en-q5_1"
+  residency: "warm_cpu"
+  idle_timeout_s: 300
+  cpu_threads: 4
+  optional_cpu_fallback: true
+
+text:
+  profile: "verbatim"
+  dictionary_path: null
+
+delivery:
+  focus_change_policy: "abort"
+  clipboard_policy: "text_only_strict"
+  terminal_multiline_policy: "reject"
+  host_profiles:
+    notepad.exe: "Ctrl+V"
+    WindowsTerminal.exe: "Ctrl+Shift+V"
+    Code.exe: "Ctrl+V"
+
+ipc:
+  bind_host: "127.0.0.1"
+  loopback_port: 8765
+  credential_ref: "scribe-local-default"
+  enabled_capabilities:
+    - "status"
+
+privacy:
+  persist_audio: false
+  persist_transcripts: false
+
+ui:
+  idle_style: "hidden"
+  meter_hz: 24
+  reduced_motion: false

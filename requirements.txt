@@ -1,0 +1,14 @@
+# Core runtime
+PyYAML>=6.0.2
+platformdirs>=4.2.0
+
+# Offline CPU speech engine (Scribe Lite)
+pywhispercpp>=1.5.0
+numpy>=1.26.0
+
+# Development, linting, type checking, and packaging
+pytest>=8.3.0
+ruff>=0.8.0
+mypy>=1.13.0
+types-PyYAML>=6.0.12.20240917
+build>=1.2.2

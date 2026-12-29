@@ -1,0 +1,57 @@
+manifest_version: 1
+profiles:
+  whisper-tiny-en-q5_1:
+    filename: "ggml-tiny.en-q5_1.bin"
+    size_bytes: 32166155
+    sha256: "c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b"
+    runtime: "pywhispercpp"
+    quantization: "q5_1"
+    english_only: true
+    languages: ["en"]
+    recommended_default: true
+    weights_license: "MIT (openai/whisper)"
+    conversion_license: "MIT (ggml-org/whisper.cpp)"
+    source_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en-q5_1.bin"
+    notes: "Smallest quantized English-only CPU baseline (~30.7 MiB)."
+
+  whisper-base-en-q5_1:
+    filename: "ggml-base.en-q5_1.bin"
+    size_bytes: 59721011
+    sha256: "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"
+    runtime: "pywhispercpp"
+    quantization: "q5_1"
+    english_only: true
+    languages: ["en"]
+    recommended_default: false
+    weights_license: "MIT (openai/whisper)"
+    conversion_license: "MIT (ggml-org/whisper.cpp)"
+    source_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en-q5_1.bin"
+    notes: "Optional English-only quality upgrade (~57.0 MiB)."
+
+  whisper-tiny-q5_1:
+    filename: "ggml-tiny-q5_1.bin"
+    size_bytes: 32152673
+    sha256: "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
+    runtime: "pywhispercpp"
+    quantization: "q5_1"
+    english_only: false
+    languages: ["auto"]
+    recommended_default: false
+    weights_license: "MIT (openai/whisper)"
+    conversion_license: "MIT (ggml-org/whisper.cpp)"
+    source_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin"
+    notes: "Compact multilingual CPU model (~30.7 MiB)."
+
+  whisper-base-q5_1:
+    filename: "ggml-base-q5_1.bin"
+    size_bytes: 59707625
+    sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
+    runtime: "pywhispercpp"
+    quantization: "q5_1"
+    english_only: false
+    languages: ["auto"]
+    recommended_default: false
+    weights_license: "MIT (openai/whisper)"
+    conversion_license: "MIT (ggml-org/whisper.cpp)"
+    source_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
+    notes: "Multilingual quality upgrade (~56.9 MiB)."
