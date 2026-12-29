@@ -44,10 +44,12 @@ class WhisperCppEngine:
         profile: ModelProfile,
         model_path: Path,
         cpu_threads: int = 4,
+        language: str | None = None,
     ) -> None:
         self._profile = profile
         self._model_path = model_path
         self._cpu_threads = cpu_threads
+        self._language = language
         self._readiness = EngineReadiness.UNLOADED
         self._model: Any = None
         self._last_load_ms: float | None = None
@@ -139,7 +141,7 @@ class WhisperCppEngine:
         if samples.size == 0:
             return TranscriptionResult(
                 text="",
-                language="en" if self._profile.english_only else "auto",
+                language=(self._language or ("en" if self._profile.english_only else "auto")),
                 model_profile=self._profile.id,
                 audio_duration_s=audio.duration_s,
                 load_ms=load_ms,
@@ -147,7 +149,9 @@ class WhisperCppEngine:
             )
 
         start = time.perf_counter()
-        segments = self._model.transcribe(samples)
+        target_lang = self._language or ("en" if self._profile.english_only else "auto")
+        cpp_lang = "" if target_lang == "auto" else target_lang
+        segments = self._model.transcribe(samples, language=cpp_lang)
         transcribe_ms = (time.perf_counter() - start) * 1000.0
 
         parts = [seg.text.strip() for seg in segments if getattr(seg, "text", "").strip()]
@@ -155,7 +159,7 @@ class WhisperCppEngine:
 
         return TranscriptionResult(
             text=text,
-            language="en" if self._profile.english_only else "auto",
+            language=(self._language or ("en" if self._profile.english_only else "auto")),
             model_profile=self._profile.id,
             audio_duration_s=audio.duration_s,
             load_ms=load_ms,
